@@ -1,0 +1,63 @@
+<div class="page-header">
+  <div>
+    <h1><%= site.name %></h1>
+    <p class="subtitle"><a href="<%= site.url %>" target="_blank"><%= site.url %></a></p>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-primary" onclick="triggerRun('<%= site.id %>')">Run Now</button>
+    <a href="/sites/<%= site.id %>/edit" class="btn btn-secondary">Edit</a>
+    <button class="btn btn-danger" onclick="deleteSite('<%= site.id %>')">Delete</button>
+  </div>
+</div>
+
+<div class="site-info-grid">
+  <div class="info-card">
+    <h4>Schedule</h4>
+    <p><%= site.cronExpression %> (<%= site.timezone %>)</p>
+  </div>
+  <div class="info-card">
+    <h4>Status</h4>
+    <p><%= site.isActive ? 'Active' : 'Paused' %></p>
+  </div>
+  <div class="info-card">
+    <h4>Threshold</h4>
+    <p><%= (site.diffThreshold * 100).toFixed(1) %>% diff</p>
+  </div>
+  <div class="info-card">
+    <h4>Wait Time</h4>
+    <p><%= site.waitBeforeCapture / 1000 %>s</p>
+  </div>
+</div>
+
+<h2>Run History</h2>
+
+<% if (runs.length === 0) { %>
+  <div class="empty-state">
+    <p>No runs yet. Click "Run Now" to start monitoring.</p>
+  </div>
+<% } else { %>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Status</th>
+        <th>Started</th>
+        <th>Completed</th>
+        <th>Triggered By</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% runs.forEach(function(run) { %>
+        <tr>
+          <td>
+            <span class="status-badge status-<%= run.status %>"><%= run.status %></span>
+          </td>
+          <td><%= run.startedAt ? new Date(run.startedAt).toLocaleString() : '-' %></td>
+          <td><%= run.completedAt ? new Date(run.completedAt).toLocaleString() : '-' %></td>
+          <td><%= run.triggeredBy %></td>
+          <td><a href="/runs/<%= run.id %>" class="btn btn-sm btn-ghost">View Details</a></td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+<% } %>

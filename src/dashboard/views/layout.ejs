@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= typeof title !== 'undefined' ? title + ' | ' : '' %>Website Monitor</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand">
+      <a href="/">Website Monitor</a>
+    </div>
+    <div class="nav-links">
+      <a href="/" class="<%= typeof active !== 'undefined' && active === 'home' ? 'active' : '' %>">Dashboard</a>
+      <a href="/sites/new" class="<%= typeof active !== 'undefined' && active === 'new-site' ? 'active' : '' %>">Add Site</a>
+      <a href="/settings" class="<%= typeof active !== 'undefined' && active === 'settings' ? 'active' : '' %>">Settings</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <%- body %>
+  </main>
+
+  <script src="/static/js/dashboard.js"></script>
+</body>
+</html>

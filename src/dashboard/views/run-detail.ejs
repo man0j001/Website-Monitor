@@ -1,0 +1,99 @@
+<div class="page-header">
+  <div>
+    <h1>Run Details</h1>
+    <p class="subtitle">
+      <a href="/sites/<%= run.siteId %>">Back to site</a> |
+      Status: <span class="status-badge status-<%= run.status %>"><%= run.status %></span> |
+      Triggered: <%= run.triggeredBy %>
+    </p>
+  </div>
+</div>
+
+<div class="site-info-grid">
+  <div class="info-card">
+    <h4>Started</h4>
+    <p><%= run.startedAt ? new Date(run.startedAt).toLocaleString() : '-' %></p>
+  </div>
+  <div class="info-card">
+    <h4>Completed</h4>
+    <p><%= run.completedAt ? new Date(run.completedAt).toLocaleString() : '-' %></p>
+  </div>
+</div>
+
+<% if (run.error) { %>
+  <div class="alert alert-error">
+    <strong>Error:</strong> <%= run.error %>
+  </div>
+<% } %>
+
+<h2>Viewport Results</h2>
+
+<% if (viewportResults.length === 0) { %>
+  <p>No viewport results available.</p>
+<% } else { %>
+  <% viewportResults.forEach(function(vr) { %>
+    <div class="viewport-result <%= vr.hasIssue ? 'has-issue' : '' %>">
+      <div class="viewport-header">
+        <h3><%= vr.viewportLabel %> (<%= vr.viewportWidth %>x<%= vr.viewportHeight %>)</h3>
+        <span class="status-badge status-<%= vr.hasIssue ? 'failed' : 'ok' %>">
+          <%= vr.hasIssue ? vr.issueType || 'Issue Detected' : 'OK' %>
+        </span>
+        <% if (vr.diffPercentage !== null && vr.diffPercentage !== undefined) { %>
+          <span class="diff-badge"><%= vr.diffPercentage.toFixed(2) %>% diff</span>
+        <% } %>
+      </div>
+
+      <% if (vr.error) { %>
+        <div class="alert alert-error"><%= vr.error %></div>
+      <% } %>
+
+      <% if (vr.diffPercentage !== null && vr.diffPercentage !== undefined && vr.diffPercentage > 0) { %>
+        <% const isSignificant = vr.diffPercentage > 0.05; %>
+        <div class="diff-summary" style="background: <%= isSignificant ? '#fff3f3' : '#f0f9f0' %>; border: 1px solid <%= isSignificant ? '#ffcdd2' : '#c8e6c9' %>; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; display: flex; gap: 24px; align-items: center;">
+          <div style="font-size: 28px; font-weight: 700; color: <%= isSignificant ? '#d32f2f' : '#388e3c' %>;"><%= vr.diffPercentage.toFixed(2) %>%</div>
+          <div>
+            <div style="font-weight: 600; color: <%= isSignificant ? '#c62828' : '#2e7d32' %>;"><%= isSignificant ? 'Pixels Changed' : 'Minor Change (Expected)' %></div>
+            <div style="color: #666; font-size: 13px;"><%= (vr.diffPixelCount || 0).toLocaleString() %> of <%= (vr.totalPixels || 0).toLocaleString() %> pixels differ</div>
+          </div>
+          <% if (vr.issueType && isSignificant) { %>
+            <div style="margin-left: auto; background: #d32f2f; color: white; padding: 4px 12px; border-radius: 4px; font-size: 13px; font-weight: 600; text-transform: uppercase;"><%= vr.issueType.replace(/_/g, ' ') %></div>
+          <% } %>
+        </div>
+      <% } %>
+
+      <div class="image-comparison">
+        <% if (vr.diffPath) { %>
+          <div class="comparison-panel" style="flex: 2;">
+            <h4 style="color: #d32f2f;">Diff (changes highlighted in red boxes)</h4>
+            <img src="/screenshots/<%= vr.diffPath %>" alt="Diff - red boxes show changed areas" loading="lazy">
+          </div>
+        <% } %>
+      </div>
+
+      <div class="image-comparison" style="margin-top: 12px;">
+        <% if (vr.baselinePath) { %>
+          <div class="comparison-panel">
+            <h4>Baseline (expected)</h4>
+            <img src="/screenshots/<%= vr.baselinePath %>" alt="Baseline" loading="lazy">
+          </div>
+        <% } %>
+
+        <% if (vr.screenshotPath) { %>
+          <div class="comparison-panel">
+            <h4>Current (actual)</h4>
+            <img src="/screenshots/<%= vr.screenshotPath %>" alt="Current" loading="lazy">
+          </div>
+        <% } %>
+      </div>
+
+      <% if (vr.screenshotPath) { %>
+        <div class="viewport-actions">
+          <button class="btn btn-sm btn-secondary"
+                  onclick="setBaseline('<%= run.siteId %>', '<%= run.id %>', '<%= vr.viewportLabel %>')">
+            Accept as New Baseline
+          </button>
+        </div>
+      <% } %>
+    </div>
+  <% }); %>
+<% } %>

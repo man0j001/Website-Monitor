@@ -1,0 +1,49 @@
+<div class="page-header">
+  <h1>Settings</h1>
+</div>
+
+<div class="settings-section">
+  <h2>SMTP Configuration</h2>
+  <div class="info-card">
+    <p><strong>Host:</strong> <%= settings.smtp.host %>:<%= settings.smtp.port %></p>
+    <p><strong>User:</strong> <%= settings.smtp.user || 'Not configured' %></p>
+    <p><strong>From:</strong> <%= settings.smtp.from %></p>
+    <p><strong>Status:</strong>
+      <span class="status-badge status-<%= settings.smtp.configured ? 'ok' : 'failed' %>">
+        <%= settings.smtp.configured ? 'Configured' : 'Not Configured' %>
+      </span>
+    </p>
+  </div>
+
+  <% if (settings.smtp.configured) { %>
+    <form class="form inline-form" onsubmit="sendTestEmail(event)">
+      <div class="form-group">
+        <label for="testEmail">Send Test Email</label>
+        <div class="input-group">
+          <input type="email" id="testEmail" placeholder="recipient@example.com" required>
+          <button type="submit" class="btn btn-primary">Send</button>
+        </div>
+      </div>
+    </form>
+  <% } %>
+</div>
+
+<div class="settings-section">
+  <h2>Queue Configuration</h2>
+  <div class="info-card">
+    <p><strong>Concurrency:</strong> <%= settings.queue.concurrency %> parallel jobs</p>
+    <p><strong>Max Retries:</strong> <%= settings.queue.maxRetries %></p>
+    <p><strong>Retry Delay:</strong> <%= settings.queue.retryDelay / 1000 %>s</p>
+  </div>
+</div>
+
+<div class="settings-section">
+  <h2>Storage</h2>
+  <div class="info-card">
+    <p><strong>Max Retained Runs:</strong> <%= settings.storage.maxRetainedRuns %> per site</p>
+  </div>
+</div>
+
+<p class="settings-note">
+  To change these settings, edit the <code>.env</code> file and restart the application.
+</p>

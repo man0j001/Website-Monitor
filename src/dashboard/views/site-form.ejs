@@ -1,0 +1,93 @@
+<div class="page-header">
+  <h1><%= isEdit ? 'Edit Site' : 'Add New Site' %></h1>
+</div>
+
+<form id="site-form" class="form" onsubmit="submitSiteForm(event, '<%= isEdit ? site.id : '' %>')">
+  <div class="form-group">
+    <label for="name">Site Name *</label>
+    <input type="text" id="name" name="name" required maxlength="200"
+           value="<%= isEdit ? site.name : '' %>" placeholder="My Website">
+  </div>
+
+  <div class="form-group">
+    <label for="url">URL *</label>
+    <input type="url" id="url" name="url" required
+           value="<%= isEdit ? site.url : '' %>" placeholder="https://example.com">
+  </div>
+
+  <div class="form-row">
+    <div class="form-group">
+      <label for="cronExpression">Cron Schedule</label>
+      <input type="text" id="cronExpression" name="cronExpression"
+             value="<%= isEdit ? site.cronExpression : '0 */6 * * *' %>" placeholder="0 */6 * * *">
+      <small>Default: every 6 hours</small>
+    </div>
+    <div class="form-group">
+      <label for="timezone">Timezone</label>
+      <input type="text" id="timezone" name="timezone"
+             value="<%= isEdit ? site.timezone : 'UTC' %>" placeholder="UTC">
+    </div>
+  </div>
+
+  <div class="form-row">
+    <div class="form-group">
+      <label for="diffThreshold">Diff Threshold (0-1)</label>
+      <input type="number" id="diffThreshold" name="diffThreshold" step="0.0001" min="0" max="1"
+             value="<%= isEdit ? site.diffThreshold : 0.0005 %>">
+      <small>Fraction of pixels that must differ (default: 0.0005 = 0.05%)</small>
+    </div>
+    <div class="form-group">
+      <label for="pixelThreshold">Pixel Threshold (0-1)</label>
+      <input type="number" id="pixelThreshold" name="pixelThreshold" step="0.01" min="0" max="1"
+             value="<%= isEdit ? site.pixelThreshold : 0.1 %>">
+      <small>Per-pixel color distance tolerance (default: 0.1)</small>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label for="waitBeforeCapture">Wait Before Capture (ms)</label>
+    <input type="number" id="waitBeforeCapture" name="waitBeforeCapture" min="0" max="120000"
+           value="<%= isEdit ? site.waitBeforeCapture : 60000 %>">
+    <small>Max wait for booking tools, Google Maps, widgets to fully load (default: 60000ms = 1 min). Captures early if page stabilizes sooner.</small>
+  </div>
+
+  <div class="form-group">
+    <label for="alertEmails">Alert Emails (comma-separated)</label>
+    <input type="text" id="alertEmails" name="alertEmails"
+           value="<%= isEdit ? (Array.isArray(site.alertEmails) ? site.alertEmails : JSON.parse(site.alertEmails || '[]')).join(', ') : '' %>"
+           placeholder="admin@example.com, dev@example.com">
+  </div>
+
+  <div class="form-group">
+    <label for="maskSelectors">Mask Selectors (one per line)</label>
+    <textarea id="maskSelectors" name="maskSelectors" rows="4"
+              placeholder=".dynamic-banner&#10;#rotating-ad&#10;.live-counter"><%= isEdit ? (Array.isArray(site.maskSelectors) ? site.maskSelectors : JSON.parse(site.maskSelectors || '[]')).join('\n') : '' %></textarea>
+    <small>CSS selectors for elements to hide before screenshot (videos, carousels, etc. are hidden by default)</small>
+  </div>
+
+  <div class="form-row">
+    <div class="form-group checkbox-group">
+      <label>
+        <input type="checkbox" name="scrollForLazy" <%= isEdit ? (site.scrollForLazy ? 'checked' : '') : 'checked' %>>
+        Scroll for lazy loading
+      </label>
+    </div>
+    <div class="form-group checkbox-group">
+      <label>
+        <input type="checkbox" name="dismissCookies" <%= isEdit ? (site.dismissCookies ? 'checked' : '') : 'checked' %>>
+        Dismiss cookie consent
+      </label>
+    </div>
+    <div class="form-group checkbox-group">
+      <label>
+        <input type="checkbox" name="alertOnRecovery" <%= isEdit ? (site.alertOnRecovery ? 'checked' : '') : 'checked' %>>
+        Alert on recovery
+      </label>
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary"><%= isEdit ? 'Update Site' : 'Add Site' %></button>
+    <a href="<%= isEdit ? '/sites/' + site.id : '/' %>" class="btn btn-ghost">Cancel</a>
+  </div>
+</form>

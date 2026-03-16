@@ -1,0 +1,39 @@
+<div class="page-header">
+  <h1>Monitored Sites</h1>
+  <a href="/sites/new" class="btn btn-primary">+ Add Site</a>
+</div>
+
+<% if (sites.length === 0) { %>
+  <div class="empty-state">
+    <h2>No sites configured</h2>
+    <p>Add your first website to start monitoring.</p>
+    <a href="/sites/new" class="btn btn-primary">Add Site</a>
+  </div>
+<% } else { %>
+  <div class="site-grid">
+    <% sites.forEach(function(site) { %>
+      <div class="site-card">
+        <div class="site-card-header">
+          <span class="status-badge status-<%= site.latestRun ? (site.latestRun.status === 'completed' ? 'ok' : site.latestRun.status) : 'new' %>">
+            <%= site.latestRun ? site.latestRun.status : 'new' %>
+          </span>
+          <span class="site-active-badge <%= site.isActive ? 'active' : 'inactive' %>">
+            <%= site.isActive ? 'Active' : 'Paused' %>
+          </span>
+        </div>
+        <h3><a href="/sites/<%= site.id %>"><%= site.name %></a></h3>
+        <p class="site-url"><%= site.url %></p>
+        <div class="site-card-meta">
+          <span>Schedule: <%= site.cronExpression %></span>
+        </div>
+        <div class="site-card-actions">
+          <button class="btn btn-sm btn-secondary" onclick="triggerRun('<%= site.id %>')">Run Now</button>
+          <a href="/sites/<%= site.id %>/edit" class="btn btn-sm btn-ghost">Edit</a>
+          <button class="btn btn-sm btn-ghost" onclick="toggleSite('<%= site.id %>')">
+            <%= site.isActive ? 'Pause' : 'Resume' %>
+          </button>
+        </div>
+      </div>
+    <% }); %>
+  </div>
+<% } %>
