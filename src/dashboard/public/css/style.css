@@ -101,6 +101,7 @@ a:hover { text-decoration: underline; }
 }
 .info-card h4 { font-size: 12px; color: #888; text-transform: uppercase; margin-bottom: 4px; }
 .info-card p { font-size: 16px; }
+.info-card .info-hint { display: block; font-size: 11px; color: #94a3b8; margin-top: 4px; }
 
 /* Data Table */
 .data-table {
@@ -153,6 +154,15 @@ a:hover { text-decoration: underline; }
 .input-group { display: flex; gap: 8px; }
 .input-group input { flex: 1; }
 .inline-form { max-width: 500px; }
+
+/* Schedule Builder */
+.schedule-builder { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; }
+.day-checkboxes { display: flex; gap: 12px; flex-wrap: wrap; }
+.day-checkboxes label { display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 14px; }
+.day-checkboxes input[type="checkbox"] { width: auto; }
+
+/* Disabled Button */
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* Alerts */
 .alert { padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 14px; }

@@ -24,7 +24,7 @@
         <h3><a href="/sites/<%= site.id %>"><%= site.name %></a></h3>
         <p class="site-url"><%= site.url %></p>
         <div class="site-card-meta">
-          <span>Schedule: <%= site.cronExpression %></span>
+          <span class="schedule-display" data-cron="<%= site.cronExpression %>">Schedule: <%= site.cronExpression %></span>
         </div>
         <div class="site-card-actions">
           <button class="btn btn-sm btn-secondary" onclick="triggerRun('<%= site.id %>')">Run Now</button>

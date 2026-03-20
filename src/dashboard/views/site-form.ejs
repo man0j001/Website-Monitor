@@ -15,73 +15,142 @@
            value="<%= isEdit ? site.url : '' %>" placeholder="https://example.com">
   </div>
 
-  <div class="form-row">
-    <div class="form-group">
-      <label for="cronExpression">Cron Schedule</label>
-      <input type="text" id="cronExpression" name="cronExpression"
-             value="<%= isEdit ? site.cronExpression : '0 */6 * * *' %>" placeholder="0 */6 * * *">
-      <small>Default: every 6 hours</small>
-    </div>
-    <div class="form-group">
-      <label for="timezone">Timezone</label>
-      <input type="text" id="timezone" name="timezone"
-             value="<%= isEdit ? site.timezone : 'UTC' %>" placeholder="UTC">
+  <input type="hidden" id="cronExpression" name="cronExpression"
+         value="<%= isEdit ? site.cronExpression : '0 */6 * * *' %>">
+  <input type="hidden" id="timezone" name="timezone"
+         value="<%= isEdit ? site.timezone : 'UTC' %>">
+
+  <div class="form-group">
+    <label>Schedule</label>
+    <div class="schedule-builder">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="scheduleType">Run every</label>
+          <select id="scheduleType" onchange="onScheduleTypeChange()">
+            <option value="minutes">Minutes</option>
+            <option value="hours">Hours</option>
+            <option value="days">Days</option>
+          </select>
+        </div>
+        <div class="form-group" id="minutesGroup">
+          <label for="scheduleMinutes">Interval</label>
+          <select id="scheduleMinutes">
+            <option value="5">Every 5 minutes</option>
+            <option value="10">Every 10 minutes</option>
+            <option value="15">Every 15 minutes</option>
+            <option value="20">Every 20 minutes</option>
+            <option value="30">Every 30 minutes</option>
+          </select>
+        </div>
+        <div class="form-group" id="hoursGroup" style="display:none;">
+          <label for="scheduleHours">Interval</label>
+          <select id="scheduleHours">
+            <option value="1">Every 1 hour</option>
+            <option value="2">Every 2 hours</option>
+            <option value="3">Every 3 hours</option>
+            <option value="4">Every 4 hours</option>
+            <option value="6">Every 6 hours</option>
+            <option value="8">Every 8 hours</option>
+            <option value="12">Every 12 hours</option>
+            <option value="24">Every 24 hours</option>
+          </select>
+        </div>
+      </div>
+      <div id="daysGroup" style="display:none;">
+        <div class="form-group">
+          <label>Days of week</label>
+          <div class="day-checkboxes">
+            <label><input type="checkbox" name="scheduleDays" value="1"> Mon</label>
+            <label><input type="checkbox" name="scheduleDays" value="2"> Tue</label>
+            <label><input type="checkbox" name="scheduleDays" value="3"> Wed</label>
+            <label><input type="checkbox" name="scheduleDays" value="4"> Thu</label>
+            <label><input type="checkbox" name="scheduleDays" value="5"> Fri</label>
+            <label><input type="checkbox" name="scheduleDays" value="6"> Sat</label>
+            <label><input type="checkbox" name="scheduleDays" value="0"> Sun</label>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="scheduleTime">Time</label>
+          <input type="time" id="scheduleTime" value="09:00">
+        </div>
+      </div>
     </div>
   </div>
 
   <div class="form-row">
     <div class="form-group">
-      <label for="diffThreshold">Diff Threshold (0-1)</label>
-      <input type="number" id="diffThreshold" name="diffThreshold" step="0.0001" min="0" max="1"
+      <label for="diffThreshold">Change Sensitivity</label>
+      <select id="diffThresholdSelect" onchange="document.getElementById('diffThreshold').value = this.value">
+        <option value="0.0001">Very High - detect tiny changes</option>
+        <option value="0.0005">High - detect small changes (recommended)</option>
+        <option value="0.005">Medium - detect noticeable changes</option>
+        <option value="0.05">Low - only detect major changes</option>
+      </select>
+      <input type="hidden" id="diffThreshold" name="diffThreshold"
              value="<%= isEdit ? site.diffThreshold : 0.0005 %>">
-      <small>Fraction of pixels that must differ (default: 0.0005 = 0.05%)</small>
+      <small>How sensitive should we be to visual changes on your website?</small>
     </div>
     <div class="form-group">
-      <label for="pixelThreshold">Pixel Threshold (0-1)</label>
-      <input type="number" id="pixelThreshold" name="pixelThreshold" step="0.01" min="0" max="1"
+      <label for="pixelThreshold">Color Sensitivity</label>
+      <select id="pixelThresholdSelect" onchange="document.getElementById('pixelThreshold').value = this.value">
+        <option value="0.05">Strict - catch subtle color shifts</option>
+        <option value="0.1">Normal - ignore tiny color differences (recommended)</option>
+        <option value="0.2">Relaxed - ignore minor color variations</option>
+        <option value="0.3">Loose - only catch large color changes</option>
+      </select>
+      <input type="hidden" id="pixelThreshold" name="pixelThreshold"
              value="<%= isEdit ? site.pixelThreshold : 0.1 %>">
-      <small>Per-pixel color distance tolerance (default: 0.1)</small>
+      <small>How strictly should we compare colors between screenshots?</small>
     </div>
   </div>
 
   <div class="form-group">
-    <label for="waitBeforeCapture">Wait Before Capture (ms)</label>
-    <input type="number" id="waitBeforeCapture" name="waitBeforeCapture" min="0" max="120000"
+    <label for="waitBeforeCaptureSelect">Page Load Wait Time</label>
+    <select id="waitBeforeCaptureSelect" onchange="document.getElementById('waitBeforeCapture').value = this.value">
+      <option value="5000">5 seconds - fast, simple pages</option>
+      <option value="15000">15 seconds - most websites</option>
+      <option value="30000">30 seconds - pages with animations or maps</option>
+      <option value="60000">1 minute - heavy pages with booking tools, widgets (recommended)</option>
+      <option value="90000">1.5 minutes - very slow loading pages</option>
+      <option value="120000">2 minutes - extremely heavy pages</option>
+    </select>
+    <input type="hidden" id="waitBeforeCapture" name="waitBeforeCapture"
            value="<%= isEdit ? site.waitBeforeCapture : 60000 %>">
-    <small>Max wait for booking tools, Google Maps, widgets to fully load (default: 60000ms = 1 min). Captures early if page stabilizes sooner.</small>
+    <small>How long to wait for your page to fully load before taking a screenshot. Choose longer for pages with maps, booking tools, or lots of images.</small>
   </div>
 
   <div class="form-group">
-    <label for="alertEmails">Alert Emails (comma-separated)</label>
+    <label for="alertEmails">Send Alerts To</label>
     <input type="text" id="alertEmails" name="alertEmails"
            value="<%= isEdit ? (Array.isArray(site.alertEmails) ? site.alertEmails : JSON.parse(site.alertEmails || '[]')).join(', ') : '' %>"
-           placeholder="admin@example.com, dev@example.com">
+           placeholder="email@example.com, another@example.com">
+    <small>Email addresses that will be notified when changes are detected. Separate multiple emails with commas.</small>
   </div>
 
   <div class="form-group">
-    <label for="maskSelectors">Mask Selectors (one per line)</label>
-    <textarea id="maskSelectors" name="maskSelectors" rows="4"
+    <label for="maskSelectors">Ignore These Elements</label>
+    <textarea id="maskSelectors" name="maskSelectors" rows="3"
               placeholder=".dynamic-banner&#10;#rotating-ad&#10;.live-counter"><%= isEdit ? (Array.isArray(site.maskSelectors) ? site.maskSelectors : JSON.parse(site.maskSelectors || '[]')).join('\n') : '' %></textarea>
-    <small>CSS selectors for elements to hide before screenshot (videos, carousels, etc. are hidden by default)</small>
+    <small>CSS selectors for parts of the page to ignore during comparison (e.g., ads, live counters, rotating banners). One per line. Videos and carousels are automatically ignored.</small>
   </div>
 
   <div class="form-row">
     <div class="form-group checkbox-group">
       <label>
         <input type="checkbox" name="scrollForLazy" <%= isEdit ? (site.scrollForLazy ? 'checked' : '') : 'checked' %>>
-        Scroll for lazy loading
+        Load full page (scroll down to load all images)
       </label>
     </div>
     <div class="form-group checkbox-group">
       <label>
         <input type="checkbox" name="dismissCookies" <%= isEdit ? (site.dismissCookies ? 'checked' : '') : 'checked' %>>
-        Dismiss cookie consent
+        Auto-dismiss cookie popups
       </label>
     </div>
     <div class="form-group checkbox-group">
       <label>
         <input type="checkbox" name="alertOnRecovery" <%= isEdit ? (site.alertOnRecovery ? 'checked' : '') : 'checked' %>>
-        Alert on recovery
+        Notify when site returns to normal
       </label>
     </div>
   </div>
