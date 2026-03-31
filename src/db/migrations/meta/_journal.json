@@ -8,6 +8,13 @@
       "when": 1773321876722,
       "tag": "0000_chunky_cobalt_man",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1774845338554,
+      "tag": "0001_flawless_night_nurse",
+      "breakpoints": true
     }
   ]
 }

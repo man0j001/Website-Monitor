@@ -61,75 +61,109 @@ async function setBaseline(siteId, runId, viewportLabel) {
   }
 }
 
-// --- Schedule Builder ---
+// --- Schedule Builder (Slider) ---
 
-function onScheduleTypeChange() {
-  const type = document.getElementById('scheduleType').value;
-  document.getElementById('minutesGroup').style.display = type === 'minutes' ? '' : 'none';
-  document.getElementById('hoursGroup').style.display = type === 'hours' ? '' : 'none';
-  document.getElementById('daysGroup').style.display = type === 'days' ? '' : 'none';
+// Slider steps: index -> { cron, label, seconds }
+const INTERVAL_STEPS = [
+  { cron: '*/5 * * * *',  label: '5 minutes',    seconds: 300 },    // 0
+  { cron: '*/30 * * * *', label: '30 minutes',   seconds: 1800 },   // 1
+  { cron: '0 */1 * * *',  label: '1 hour',       seconds: 3600 },   // 2
+  { cron: '0 */2 * * *',  label: '2 hours',      seconds: 7200 },   // 3
+  { cron: '0 */6 * * *',  label: '6 hours',      seconds: 21600 },  // 4
+  { cron: '0 */12 * * *', label: '12 hours',     seconds: 43200 },  // 5
+  { cron: '0 0 * * *',    label: '24 hours',     seconds: 86400 },  // 6
+  { cron: '0 0 */7 * *',  label: '1 week',       seconds: 604800 }, // 7
+];
+
+function onIntervalSliderChange(val) {
+  const step = INTERVAL_STEPS[parseInt(val)];
+  document.getElementById('intervalDisplay').textContent = step.label;
+  updateSliderFill(val);
+}
+
+function updateSliderFill(val) {
+  const slider = document.getElementById('intervalSlider');
+  if (!slider) return;
+  const max = parseInt(slider.max);
+  const ratio = parseInt(val) / max;
+  const trackWidth = slider.offsetWidth;
+  const thumbRadius = 9;
+  const centerPx = thumbRadius + ratio * (trackWidth - 2 * thumbRadius);
+  const pct = (centerPx / trackWidth) * 100;
+  slider.style.setProperty('--fill', pct + '%');
+}
+
+function alignTickLabels() {
+  const slider = document.getElementById('intervalSlider');
+  const ticks = document.querySelector('.interval-ticks');
+  if (!slider || !ticks) return;
+  const children = ticks.children;
+  const max = parseInt(slider.max);
+  const sliderWidth = slider.offsetWidth;
+  const thumbRadius = 9;
+  for (let i = 0; i < children.length; i++) {
+    const pct = i / max;
+    const centerPx = thumbRadius + pct * (sliderWidth - 2 * thumbRadius);
+    children[i].style.position = 'absolute';
+    children[i].style.left = centerPx + 'px';
+    children[i].style.transform = 'translateX(-50%)';
+  }
 }
 
 function buildCronExpression() {
-  const type = document.getElementById('scheduleType').value;
-  if (type === 'minutes') {
-    const val = document.getElementById('scheduleMinutes').value;
-    return `*/${val} * * * *`;
+  const slider = document.getElementById('intervalSlider');
+  if (slider) {
+    return INTERVAL_STEPS[parseInt(slider.value)].cron;
   }
-  if (type === 'hours') {
-    const val = document.getElementById('scheduleHours').value;
-    return `0 */${val} * * *`;
-  }
-  // days
-  const checked = Array.from(document.querySelectorAll('input[name="scheduleDays"]:checked'))
-    .map(cb => cb.value);
-  const days = checked.length > 0 ? checked.join(',') : '*';
-  const time = document.getElementById('scheduleTime').value || '09:00';
-  const [hh, mm] = time.split(':');
-  return `${parseInt(mm)} ${parseInt(hh)} * * ${days}`;
+  return '0 */6 * * *';
 }
 
 function parseCronToUI(cron) {
-  const parts = cron.trim().split(/\s+/);
-  if (parts.length !== 5) return;
-  const [min, hour, , , dow] = parts;
+  const slider = document.getElementById('intervalSlider');
+  if (!slider) return;
 
-  // Check minutes pattern: */N * * * *
-  if (min.startsWith('*/') && hour === '*' && dow === '*') {
-    const val = min.replace('*/', '');
-    document.getElementById('scheduleType').value = 'minutes';
-    document.getElementById('scheduleMinutes').value = val;
-    onScheduleTypeChange();
-    return;
+  const normalized = cron.trim();
+  // Find matching step
+  let bestIdx = 0; // default to 5 minutes
+  for (let i = 0; i < INTERVAL_STEPS.length; i++) {
+    if (INTERVAL_STEPS[i].cron === normalized) {
+      bestIdx = i;
+      break;
+    }
   }
 
-  // Check hours pattern: 0 */N * * *
-  if (min === '0' && hour.startsWith('*/') && dow === '*') {
-    const val = hour.replace('*/', '');
-    document.getElementById('scheduleType').value = 'hours';
-    document.getElementById('scheduleHours').value = val;
-    onScheduleTypeChange();
-    return;
+  // Fallback: parse cron and find closest by seconds
+  if (bestIdx === 0 && INTERVAL_STEPS[0].cron !== normalized) {
+    const parts = normalized.split(/\s+/);
+    if (parts.length === 5) {
+      const [min, hour] = parts;
+      let seconds = 0;
+      if (min.startsWith('*/') && hour === '*') {
+        seconds = parseInt(min.replace('*/', '')) * 60;
+      } else if (min === '0' && hour.startsWith('*/')) {
+        seconds = parseInt(hour.replace('*/', '')) * 3600;
+      } else if (min === '0' && hour === '0') {
+        const dom = parts[2];
+        if (dom.startsWith('*/')) {
+          seconds = parseInt(dom.replace('*/', '')) * 86400;
+        } else {
+          seconds = 86400;
+        }
+      }
+      if (seconds > 0) {
+        let closest = 0;
+        let minDiff = Infinity;
+        for (let i = 0; i < INTERVAL_STEPS.length; i++) {
+          const diff = Math.abs(INTERVAL_STEPS[i].seconds - seconds);
+          if (diff < minDiff) { minDiff = diff; closest = i; }
+        }
+        bestIdx = closest;
+      }
+    }
   }
 
-  // Check days pattern: M H * * DOW
-  if (dow !== '*') {
-    document.getElementById('scheduleType').value = 'days';
-    onScheduleTypeChange();
-    const days = dow.split(',');
-    document.querySelectorAll('input[name="scheduleDays"]').forEach(cb => {
-      cb.checked = days.includes(cb.value);
-    });
-    const hh = hour.padStart(2, '0');
-    const mm = min.padStart(2, '0');
-    document.getElementById('scheduleTime').value = `${hh}:${mm}`;
-    return;
-  }
-
-  // Fallback: treat as hours with default 6
-  document.getElementById('scheduleType').value = 'hours';
-  document.getElementById('scheduleHours').value = '6';
-  onScheduleTypeChange();
+  slider.value = bestIdx;
+  onIntervalSliderChange(bestIdx);
 }
 
 function cronToHuman(cron) {
@@ -143,6 +177,12 @@ function cronToHuman(cron) {
   if (min === '0' && hour.startsWith('*/')) {
     const h = hour.replace('*/', '');
     return `Every ${h} hour${h === '1' ? '' : 's'}`;
+  }
+  const [, , dom] = parts;
+  if (min === '0' && hour === '0' && dom.startsWith('*/')) {
+    const d = parseInt(dom.replace('*/', ''));
+    if (d === 7) return 'Every week';
+    return `Every ${d} days`;
   }
   if (dow !== '*') {
     const dayNames = { '0': 'Sun', '1': 'Mon', '2': 'Tue', '3': 'Wed', '4': 'Thu', '5': 'Fri', '6': 'Sat' };
@@ -217,6 +257,35 @@ async function submitSiteForm(event, siteId) {
   }
 }
 
+// Email settings
+async function loadEmailSettings() {
+  try {
+    const settings = await apiCall('/api/settings/email');
+    const fromEl = document.getElementById('fromEmail');
+    const recipientsEl = document.getElementById('defaultRecipients');
+    const messageEl = document.getElementById('customMessage');
+    if (fromEl) fromEl.value = settings.fromEmail || '';
+    if (recipientsEl) recipientsEl.value = (settings.defaultRecipients || []).join(', ');
+    if (messageEl) messageEl.value = settings.customMessage || '';
+  } catch (err) {
+    // Settings page not loaded, ignore
+  }
+}
+
+async function saveEmailSettings(event) {
+  event.preventDefault();
+  const fromEmail = document.getElementById('fromEmail').value;
+  const recipientsRaw = document.getElementById('defaultRecipients').value;
+  const customMessage = document.getElementById('customMessage').value;
+  const defaultRecipients = recipientsRaw.split(',').map(e => e.trim()).filter(e => e);
+  try {
+    await apiCall('/api/settings/email', 'PUT', { fromEmail, defaultRecipients, customMessage });
+    showToast('Email settings saved');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
 // Send test email
 async function sendTestEmail(event) {
   event.preventDefault();
@@ -279,13 +348,19 @@ function initFormDropdowns() {
 // Initialize schedule builder if on site form page
 (function() {
   const cronInput = document.getElementById('cronExpression');
-  const scheduleType = document.getElementById('scheduleType');
-  if (cronInput && scheduleType) {
+  const slider = document.getElementById('intervalSlider');
+  if (cronInput && slider) {
     parseCronToUI(cronInput.value);
+    alignTickLabels();
     initFormDropdowns();
+    window.addEventListener('resize', () => { alignTickLabels(); updateSliderFill(slider.value); });
   }
   // Convert cron to human-readable on detail pages
   document.querySelectorAll('.schedule-display').forEach(el => {
     el.textContent = cronToHuman(el.dataset.cron);
   });
+  // Load email settings on settings page
+  if (document.getElementById('fromEmail')) {
+    loadEmailSettings();
+  }
 })();

@@ -21,57 +21,21 @@
          value="<%= isEdit ? site.timezone : 'UTC' %>">
 
   <div class="form-group">
-    <label>Schedule</label>
+    <label>Monitor interval</label>
     <div class="schedule-builder">
-      <div class="form-row">
-        <div class="form-group">
-          <label for="scheduleType">Run every</label>
-          <select id="scheduleType" onchange="onScheduleTypeChange()">
-            <option value="minutes">Minutes</option>
-            <option value="hours">Hours</option>
-            <option value="days">Days</option>
-          </select>
-        </div>
-        <div class="form-group" id="minutesGroup">
-          <label for="scheduleMinutes">Interval</label>
-          <select id="scheduleMinutes">
-            <option value="5">Every 5 minutes</option>
-            <option value="10">Every 10 minutes</option>
-            <option value="15">Every 15 minutes</option>
-            <option value="20">Every 20 minutes</option>
-            <option value="30">Every 30 minutes</option>
-          </select>
-        </div>
-        <div class="form-group" id="hoursGroup" style="display:none;">
-          <label for="scheduleHours">Interval</label>
-          <select id="scheduleHours">
-            <option value="1">Every 1 hour</option>
-            <option value="2">Every 2 hours</option>
-            <option value="3">Every 3 hours</option>
-            <option value="4">Every 4 hours</option>
-            <option value="6">Every 6 hours</option>
-            <option value="8">Every 8 hours</option>
-            <option value="12">Every 12 hours</option>
-            <option value="24">Every 24 hours</option>
-          </select>
-        </div>
-      </div>
-      <div id="daysGroup" style="display:none;">
-        <div class="form-group">
-          <label>Days of week</label>
-          <div class="day-checkboxes">
-            <label><input type="checkbox" name="scheduleDays" value="1"> Mon</label>
-            <label><input type="checkbox" name="scheduleDays" value="2"> Tue</label>
-            <label><input type="checkbox" name="scheduleDays" value="3"> Wed</label>
-            <label><input type="checkbox" name="scheduleDays" value="4"> Thu</label>
-            <label><input type="checkbox" name="scheduleDays" value="5"> Fri</label>
-            <label><input type="checkbox" name="scheduleDays" value="6"> Sat</label>
-            <label><input type="checkbox" name="scheduleDays" value="0"> Sun</label>
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="scheduleTime">Time</label>
-          <input type="time" id="scheduleTime" value="09:00">
+      <p class="interval-description">Your monitor will be checked every <strong id="intervalDisplay">5 minutes</strong>.</p>
+      <div class="interval-slider-wrap">
+        <input type="range" id="intervalSlider" min="0" max="7" value="4" step="1"
+               oninput="onIntervalSliderChange(this.value)">
+        <div class="interval-ticks">
+          <span>5m</span>
+          <span>30m</span>
+          <span>1h</span>
+          <span>2h</span>
+          <span>6h</span>
+          <span>12h</span>
+          <span>24h</span>
+          <span>1w</span>
         </div>
       </div>
     </div>

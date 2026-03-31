@@ -26,6 +26,12 @@
   </div>
 <% } %>
 
+<% if (run.status === 'running') { %>
+  <div class="alert alert-info">
+    This run is still in progress. Results will appear as each viewport is processed.
+  </div>
+<% } %>
+
 <h2>Viewport Results</h2>
 
 <% if (viewportResults.length === 0) { %>
@@ -35,9 +41,15 @@
     <div class="viewport-result <%= vr.hasIssue ? 'has-issue' : '' %>">
       <div class="viewport-header">
         <h3><%= vr.viewportLabel %> (<%= vr.viewportWidth %>x<%= vr.viewportHeight %>)</h3>
-        <span class="status-badge status-<%= vr.hasIssue ? 'failed' : 'ok' %>">
-          <%= vr.hasIssue ? vr.issueType || 'Issue Detected' : 'OK' %>
-        </span>
+        <% if (vr.status === 'pending' || vr.status === 'captured') { %>
+          <span class="status-badge status-running">In Progress</span>
+        <% } else if (vr.status === 'error') { %>
+          <span class="status-badge status-failed">Error</span>
+        <% } else if (vr.hasIssue) { %>
+          <span class="status-badge status-failed"><%= vr.issueType || 'Issue Detected' %></span>
+        <% } else { %>
+          <span class="status-badge status-ok">OK</span>
+        <% } %>
         <% if (vr.diffPercentage !== null && vr.diffPercentage !== undefined) { %>
           <span class="diff-badge"><%= vr.diffPercentage.toFixed(2) %>% diff</span>
         <% } %>

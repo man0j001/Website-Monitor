@@ -87,6 +87,15 @@ export const baselines = sqliteTable('baselines', {
   runId: text('run_id'),
 });
 
+export const emailSettings = sqliteTable('email_settings', {
+  id: text('id').primaryKey().default('default'),
+  fromEmail: text('from_email').notNull().default(''),
+  defaultRecipients: text('default_recipients', { mode: 'json' }).notNull()
+    .$type<string[]>()
+    .default([]),
+  customMessage: text('custom_message').notNull().default(''),
+});
+
 export const alertLog = sqliteTable('alert_log', {
   id: text('id').primaryKey(),
   runId: text('run_id').notNull().references(() => runs.id, { onDelete: 'cascade' }),

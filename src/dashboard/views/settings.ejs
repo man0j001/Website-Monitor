@@ -3,29 +3,58 @@
 </div>
 
 <div class="settings-section">
+  <h2>Email Notification Settings</h2>
+  <form class="form" onsubmit="saveEmailSettings(event)">
+    <div class="form-group">
+      <label for="fromEmail">From Email</label>
+      <input type="text" id="fromEmail" placeholder="Website Monitor <noreply@example.com>">
+      <small>Sender address for alert emails. Can be an email or "Name &lt;email&gt;" format.</small>
+    </div>
+    <div class="form-group">
+      <label for="defaultRecipients">Default Recipients (To)</label>
+      <input type="text" id="defaultRecipients" placeholder="admin@example.com, team@example.com">
+      <small>Default email addresses that receive alerts for all sites. Separate multiple emails with commas. Per-site recipients are merged with these.</small>
+    </div>
+    <div class="form-group">
+      <label for="customMessage">Custom Message</label>
+      <textarea id="customMessage" rows="3" placeholder="e.g., Please review changes and contact the team if action is needed."></textarea>
+      <small>Optional note included in every alert email, displayed in a highlighted box above the change details.</small>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Save Email Settings</button>
+    </div>
+  </form>
+</div>
+
+<div class="settings-section">
+  <h2>Test Email</h2>
+  <p style="color:#666;font-size:14px;margin-bottom:12px;">Send a test email using the actual alert template to preview how notifications will look.</p>
+  <form class="form inline-form" onsubmit="sendTestEmail(event)">
+    <div class="form-group">
+      <label for="testEmail">Send Test To</label>
+      <div class="input-group">
+        <input type="email" id="testEmail" placeholder="recipient@example.com" required>
+        <button type="submit" class="btn btn-primary">Send Test</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="settings-section">
   <h2>SMTP Configuration</h2>
   <div class="info-card">
     <p><strong>Host:</strong> <%= settings.smtp.host %>:<%= settings.smtp.port %></p>
     <p><strong>User:</strong> <%= settings.smtp.user || 'Not configured' %></p>
-    <p><strong>From:</strong> <%= settings.smtp.from %></p>
+    <p><strong>From (default):</strong> <%= settings.smtp.from %></p>
     <p><strong>Status:</strong>
       <span class="status-badge status-<%= settings.smtp.configured ? 'ok' : 'failed' %>">
         <%= settings.smtp.configured ? 'Configured' : 'Not Configured' %>
       </span>
     </p>
   </div>
-
-  <% if (settings.smtp.configured) { %>
-    <form class="form inline-form" onsubmit="sendTestEmail(event)">
-      <div class="form-group">
-        <label for="testEmail">Send Test Email</label>
-        <div class="input-group">
-          <input type="email" id="testEmail" placeholder="recipient@example.com" required>
-          <button type="submit" class="btn btn-primary">Send</button>
-        </div>
-      </div>
-    </form>
-  <% } %>
+  <p class="settings-note" style="margin-top:8px;">
+    To change SMTP credentials, edit the <code>.env</code> file and restart the application.
+  </p>
 </div>
 
 <div class="settings-section">
@@ -43,7 +72,3 @@
     <p><strong>Max Retained Runs:</strong> <%= settings.storage.maxRetainedRuns %> per site</p>
   </div>
 </div>
-
-<p class="settings-note">
-  To change these settings, edit the <code>.env</code> file and restart the application.
-</p>

@@ -51,9 +51,12 @@
     </thead>
     <tbody>
       <% runs.forEach(function(run) { %>
-        <tr>
+        <tr class="<%= (run.status === 'failed' || run.hasViewportIssue) ? 'run-row-error' : '' %>">
           <td>
             <span class="status-badge status-<%= run.status %>"><%= run.status %></span>
+            <% if (run.hasViewportIssue && run.status !== 'failed') { %>
+              <span class="status-badge status-warning">issues</span>
+            <% } %>
           </td>
           <td><%= run.startedAt ? new Date(run.startedAt).toLocaleString() : '-' %></td>
           <td><%= run.completedAt ? new Date(run.completedAt).toLocaleString() : '-' %></td>

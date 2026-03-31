@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, and, or } from 'drizzle-orm';
 import { db } from '../db/connection.js';
 import { sites, runs, viewportResults } from '../db/schema.js';
 import { config } from '../config.js';
@@ -50,7 +50,30 @@ export function createDashboardRouter(): Router {
         .orderBy(desc(runs.createdAt))
         .limit(50);
 
-      res.render('site-detail', { title: site.name, active: '', site, runs: siteRuns });
+      // Check which runs have viewport errors or issues
+      const runIds = siteRuns.map(r => r.id);
+      let runsWithIssueIds = new Set<string>();
+      if (runIds.length > 0) {
+        const issueResults = await db.select({ runId: viewportResults.runId })
+          .from(viewportResults)
+          .where(
+            and(
+              eq(viewportResults.siteId, id),
+              or(
+                eq(viewportResults.hasIssue, true),
+                eq(viewportResults.status, 'error'),
+              ),
+            ),
+          );
+        runsWithIssueIds = new Set(issueResults.map(r => r.runId));
+      }
+
+      const runsWithFlags = siteRuns.map(r => ({
+        ...r,
+        hasViewportIssue: runsWithIssueIds.has(r.id),
+      }));
+
+      res.render('site-detail', { title: site.name, active: '', site, runs: runsWithFlags });
     } catch (err) { next(err); }
   });
 
