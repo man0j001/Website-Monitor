@@ -13,12 +13,9 @@
 
 <div class="site-info-grid">
   <div class="info-card">
-    <h4>Schedule</h4>
-    <p class="schedule-display" data-cron="<%= site.cronExpression %>"><%= site.cronExpression %></p>
-  </div>
-  <div class="info-card">
     <h4>Status</h4>
     <p><%= site.isActive ? 'Active' : 'Paused' %></p>
+    <small class="info-hint">Manual trigger only</small>
   </div>
   <div class="info-card">
     <h4>Sensitivity</h4>

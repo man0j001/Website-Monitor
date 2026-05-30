@@ -23,8 +23,33 @@ export interface CaptureOptions {
   } | null;
 }
 
+export interface PageResources {
+  title: string;
+  meta: Array<{ name: string; content: string }>;
+  stylesheets: string[];
+  scripts: string[];
+  images: Array<{ src: string; alt: string }>;
+  videos: string[];
+  links: Array<{ rel: string; href: string }>;
+  // SEO-focused fields
+  h1Tags: string[];
+  schemaJsonLd: string[];
+  internalLinks: Array<{ href: string; text: string }>;
+  h2Content: Array<{ h2: string; paragraphs: string[] }>;
+  headerHtml: string;
+  footerHtml: string;
+}
+
+export interface SeoResources {
+  sitemapStatus: { exists: boolean; statusCode: number; urls: string[] };
+  robotsTxt: { exists: boolean; statusCode: number; content: string };
+}
+
 export interface CaptureResult {
   screenshot: Buffer;
+  html: string;
+  textContent: string;
+  resources: PageResources;
   brokenImages: Array<{ src: string; alt: string }>;
   pageHeight: number;
   loadTime: number;
@@ -143,6 +168,31 @@ async function captureStitchedScreenshot(
 
     const buf = await page.screenshot({ type: 'png' });
     captures.push({ y, buf: Buffer.from(buf) });
+
+    // After the first capture, neutralize fixed/sticky elements so they don't
+    // repeat in every stitched segment (e.g. sticky navigation headers).
+    // We change fixed -> absolute (stays at top of document, not viewport)
+    // and sticky -> relative (stays in normal flow, doesn't stick on scroll).
+    // Uses !important to override any site CSS rules.
+    if (y === 0) {
+      await page.evaluate(() => {
+        const modified: Array<{ el: HTMLElement; orig: string }> = [];
+        document.querySelectorAll('*').forEach((el) => {
+          const pos = window.getComputedStyle(el).position;
+          if (pos === 'fixed' || pos === 'sticky') {
+            const htmlEl = el as HTMLElement;
+            modified.push({ el: htmlEl, orig: htmlEl.style.position });
+            if (pos === 'fixed') {
+              htmlEl.style.setProperty('position', 'absolute', 'important');
+            } else {
+              htmlEl.style.setProperty('position', 'relative', 'important');
+            }
+          }
+        });
+        (window as any).__captureModifiedElements = modified;
+        console.log(`[Capture] Neutralized ${modified.length} fixed/sticky elements`);
+      });
+    }
   }
 
   // Stitch all captures into one tall PNG
@@ -167,6 +217,21 @@ async function captureStitchedScreenshot(
       segment.data.copy(result.data, dstOffset, srcOffset, srcOffset + rowBytes);
     }
   }
+
+  // Restore fixed/sticky elements to their original position values
+  await page.evaluate(() => {
+    const modified = (window as any).__captureModifiedElements as Array<{ el: HTMLElement; orig: string }> | undefined;
+    if (modified) {
+      modified.forEach(({ el, orig }) => {
+        if (orig) {
+          el.style.position = orig;
+        } else {
+          el.style.removeProperty('position');
+        }
+      });
+      delete (window as any).__captureModifiedElements;
+    }
+  });
 
   // Scroll back to top
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -287,6 +352,69 @@ export async function captureScreenshot(options: CaptureOptions): Promise<Captur
     // Step 8: Apply masking (hide dynamic content, freeze animations)
     await applyMasking(page, options.maskSelectors);
 
+    // Step 8b: Capture HTML source and resource manifest
+    const html = await page.content();
+    const textContent = await page.evaluate(() => document.body.innerText);
+    const resources: PageResources = await page.evaluate(() => {
+      var origin = window.location.origin;
+
+      // Extract H2 -> paragraph content structure
+      var h2Content: Array<{ h2: string; paragraphs: string[] }> = [];
+      var container = document.querySelector('main') || document.querySelector('article') || document.body;
+      var h2Elements = container.querySelectorAll('h2');
+      h2Elements.forEach(function(h2) {
+        var paragraphs: string[] = [];
+        var sibling = h2.nextElementSibling;
+        while (sibling && !(/^H[1-6]$/.test(sibling.tagName))) {
+          if (sibling.tagName === 'P' && sibling.textContent) {
+            paragraphs.push(sibling.textContent.trim());
+          }
+          sibling = sibling.nextElementSibling;
+        }
+        h2Content.push({ h2: (h2.textContent || '').trim(), paragraphs: paragraphs });
+      });
+
+      // Extract internal links (same-origin or relative)
+      var internalLinks: Array<{ href: string; text: string }> = [];
+      var seen = new Set<string>();
+      document.querySelectorAll('a[href]').forEach(function(a) {
+        var href = a.getAttribute('href') || '';
+        if (href.startsWith('/') || href.startsWith(origin)) {
+          var normalized = href.startsWith('/') ? href : href.replace(origin, '');
+          if (!seen.has(normalized)) {
+            seen.add(normalized);
+            internalLinks.push({ href: normalized, text: (a.textContent || '').trim().substring(0, 200) });
+          }
+        }
+      });
+
+      return {
+        title: document.title,
+        meta: Array.from(document.querySelectorAll('meta[name], meta[property]'))
+          .map(function(m) { return { name: m.getAttribute('name') || m.getAttribute('property') || '', content: m.getAttribute('content') || '' }; }),
+        stylesheets: Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+          .map(function(l) { return l.getAttribute('href') || ''; }).filter(Boolean),
+        scripts: Array.from(document.querySelectorAll('script[src]'))
+          .map(function(s) { return s.getAttribute('src') || ''; }).filter(Boolean),
+        images: Array.from(document.querySelectorAll('img[src]'))
+          .map(function(img) { return { src: img.getAttribute('src') || '', alt: img.getAttribute('alt') || '' }; }),
+        videos: [
+          ...Array.from(document.querySelectorAll('video[src]')).map(function(v) { return v.getAttribute('src') || ''; }),
+          ...Array.from(document.querySelectorAll('video source[src]')).map(function(s) { return s.getAttribute('src') || ''; }),
+        ].filter(Boolean),
+        links: Array.from(document.querySelectorAll('link[rel]:not([rel="stylesheet"])'))
+          .map(function(l) { return { rel: l.getAttribute('rel') || '', href: l.getAttribute('href') || '' }; }),
+        h1Tags: Array.from(document.querySelectorAll('h1'))
+          .map(function(el) { return (el.textContent || '').trim(); }).filter(Boolean),
+        schemaJsonLd: Array.from(document.querySelectorAll('script[type="application/ld+json"]'))
+          .map(function(el) { return (el.textContent || '').trim(); }).filter(Boolean),
+        internalLinks: internalLinks,
+        h2Content: h2Content,
+        headerHtml: (document.querySelector('header') || { innerHTML: '' }).innerHTML || '',
+        footerHtml: (document.querySelector('footer') || { innerHTML: '' }).innerHTML || '',
+      };
+    });
+
     // Detect broken images before screenshot
     const brokenImages = await page.evaluate(() => {
       return Array.from(document.querySelectorAll('img'))
@@ -307,6 +435,9 @@ export async function captureScreenshot(options: CaptureOptions): Promise<Captur
 
     return {
       screenshot,
+      html,
+      textContent,
+      resources,
       brokenImages,
       pageHeight,
       loadTime,

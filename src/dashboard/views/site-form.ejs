@@ -15,32 +15,6 @@
            value="<%= isEdit ? site.url : '' %>" placeholder="https://example.com">
   </div>
 
-  <input type="hidden" id="cronExpression" name="cronExpression"
-         value="<%= isEdit ? site.cronExpression : '0 */6 * * *' %>">
-  <input type="hidden" id="timezone" name="timezone"
-         value="<%= isEdit ? site.timezone : 'UTC' %>">
-
-  <div class="form-group">
-    <label>Monitor interval</label>
-    <div class="schedule-builder">
-      <p class="interval-description">Your monitor will be checked every <strong id="intervalDisplay">5 minutes</strong>.</p>
-      <div class="interval-slider-wrap">
-        <input type="range" id="intervalSlider" min="0" max="7" value="4" step="1"
-               oninput="onIntervalSliderChange(this.value)">
-        <div class="interval-ticks">
-          <span>5m</span>
-          <span>30m</span>
-          <span>1h</span>
-          <span>2h</span>
-          <span>6h</span>
-          <span>12h</span>
-          <span>24h</span>
-          <span>1w</span>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div class="form-row">
     <div class="form-group">
       <label for="diffThreshold">Change Sensitivity</label>

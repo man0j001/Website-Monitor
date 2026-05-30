@@ -1,10 +1,17 @@
 import { Router } from 'express';
 import { eq, and } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
+import fs from 'fs';
 import { db } from '../db/connection.js';
 import { baselines, viewportResults, sites } from '../db/schema.js';
 import { ApiError } from './middleware/error-handler.js';
-import { saveScreenshot, readScreenshot, screenshotExists, getBaselinePath } from '../storage/screenshot-store.js';
+import {
+  saveScreenshot, screenshotExists, getBaselinePath,
+  saveHtml, readHtml, htmlExists, saveResources, readResources,
+  getBaselineHtmlPath, getBaselineResourcesPath, getBaselineTextPath,
+  resolveScreenshotPath,
+} from '../storage/screenshot-store.js';
+import path from 'path';
 import { captureScreenshot } from '../capture/screenshot.js';
 
 function p(val: string | string[] | undefined): string {
@@ -51,8 +58,34 @@ export function createBaselinesRouter(): Router {
       }
 
       const baselinePath = getBaselinePath(siteId, viewportLabel);
-      const screenshot = readScreenshot(vr.screenshotPath);
-      await saveScreenshot(baselinePath, screenshot);
+      // Both current and baseline are WebP — copy file directly to avoid re-encoding
+      const srcFull = resolveScreenshotPath(vr.screenshotPath);
+      const dstFull = resolveScreenshotPath(baselinePath);
+      fs.mkdirSync(path.dirname(dstFull), { recursive: true });
+      fs.copyFileSync(srcFull, dstFull);
+
+      // Copy HTML and resources to baseline if available
+      let baselineHtmlPath: string | undefined;
+      let baselineResourcesPath: string | undefined;
+      if (vr.htmlPath && htmlExists(vr.htmlPath)) {
+        baselineHtmlPath = getBaselineHtmlPath(siteId, viewportLabel);
+        saveHtml(baselineHtmlPath, readHtml(vr.htmlPath));
+        // Also copy text content
+        const baselineTextPath = getBaselineTextPath(siteId, viewportLabel);
+        // Try to read corresponding text file
+        const textPath = vr.htmlPath.replace('.html', '.text').replace('.html', '');
+        // Text is stored alongside HTML with .text extension
+        const currentTextPath = vr.resourcesPath
+          ? vr.resourcesPath.replace('.resources.json', '.text')
+          : '';
+        if (currentTextPath && htmlExists(currentTextPath)) {
+          saveHtml(baselineTextPath, readHtml(currentTextPath));
+        }
+      }
+      if (vr.resourcesPath && htmlExists(vr.resourcesPath)) {
+        baselineResourcesPath = getBaselineResourcesPath(siteId, viewportLabel);
+        saveResources(baselineResourcesPath, readResources(vr.resourcesPath));
+      }
 
       const now = new Date().toISOString();
 
@@ -63,19 +96,25 @@ export function createBaselinesRouter(): Router {
         ),
       });
 
+      const baselineData = {
+        screenshotPath: baselinePath,
+        htmlPath: baselineHtmlPath || null,
+        resourcesPath: baselineResourcesPath || null,
+        setAt: now,
+        setBy: 'manual' as const,
+        runId,
+      };
+
       if (existing) {
         await db.update(baselines)
-          .set({ screenshotPath: baselinePath, setAt: now, setBy: 'manual', runId })
+          .set(baselineData)
           .where(eq(baselines.id, existing.id));
       } else {
         await db.insert(baselines).values({
           id: nanoid(),
           siteId,
           viewportLabel,
-          screenshotPath: baselinePath,
-          setAt: now,
-          setBy: 'manual',
-          runId,
+          ...baselineData,
         });
       }
 
@@ -111,6 +150,14 @@ export function createBaselinesRouter(): Router {
         const baselinePath = getBaselinePath(siteId, viewport.label);
         await saveScreenshot(baselinePath, result.screenshot);
 
+        // Save HTML, text, and resources as baseline
+        const baselineHtmlPath = getBaselineHtmlPath(siteId, viewport.label);
+        saveHtml(baselineHtmlPath, result.html);
+        const baselineTextPath = getBaselineTextPath(siteId, viewport.label);
+        saveHtml(baselineTextPath, result.textContent);
+        const baselineResourcesPath = getBaselineResourcesPath(siteId, viewport.label);
+        saveResources(baselineResourcesPath, result.resources);
+
         const existing = await db.query.baselines.findFirst({
           where: and(
             eq(baselines.siteId, siteId),
@@ -118,18 +165,24 @@ export function createBaselinesRouter(): Router {
           ),
         });
 
+        const baselineData = {
+          screenshotPath: baselinePath,
+          htmlPath: baselineHtmlPath,
+          resourcesPath: baselineResourcesPath,
+          setAt: now,
+          setBy: 'manual' as const,
+        };
+
         if (existing) {
           await db.update(baselines)
-            .set({ screenshotPath: baselinePath, setAt: now, setBy: 'manual' })
+            .set(baselineData)
             .where(eq(baselines.id, existing.id));
         } else {
           await db.insert(baselines).values({
             id: nanoid(),
             siteId,
             viewportLabel: viewport.label,
-            screenshotPath: baselinePath,
-            setAt: now,
-            setBy: 'manual',
+            ...baselineData,
           });
         }
 

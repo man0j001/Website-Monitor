@@ -9,6 +9,7 @@ import { createDashboardRouter } from './dashboard/routes.js';
 import { errorHandler } from './api/middleware/error-handler.js';
 import { initBrowserPool, closeBrowserPool } from './capture/browser-pool.js';
 import { setScheduler } from './queue/scheduler-provider.js';
+import { cleanupOldRuns } from './storage/cleanup.js';
 import pino from 'pino';
 
 export const logger = pino({
@@ -86,6 +87,12 @@ async function main() {
   app.listen(config.port, () => {
     logger.info(`Website Monitor running at http://localhost:${config.port}`);
   });
+
+  // Run cleanup on startup, then every 6 hours (deletes runs > 30 days old)
+  cleanupOldRuns().catch((err) => logger.error(err, 'Initial cleanup failed'));
+  setInterval(() => {
+    cleanupOldRuns().catch((err) => logger.error(err, 'Scheduled cleanup failed'));
+  }, 6 * 60 * 60 * 1000);
 
   // Graceful shutdown
   const shutdown = async () => {

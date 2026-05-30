@@ -74,6 +74,18 @@ export const viewportResults = sqliteTable('viewport_results', {
   status: text('status', { enum: ['pending', 'captured', 'compared', 'error'] }).notNull(),
   error: text('error'),
 
+  // HTML source comparison
+  htmlPath: text('html_path'),
+  baselineHtmlPath: text('baseline_html_path'),
+  resourcesPath: text('resources_path'),
+  baselineResourcesPath: text('baseline_resources_path'),
+  htmlHasChanges: integer('html_has_changes', { mode: 'boolean' }).notNull().default(false),
+  htmlChangeSummary: text('html_change_summary', { mode: 'json' })
+    .$type<{
+      totalChanges: number;
+      categories: Record<string, Array<{ type: string; description: string; oldValue?: string; newValue?: string }>>;
+    } | null>(),
+
   createdAt: text('created_at').notNull(),
 });
 
@@ -85,6 +97,8 @@ export const baselines = sqliteTable('baselines', {
   setAt: text('set_at').notNull(),
   setBy: text('set_by').notNull().default('auto'),
   runId: text('run_id'),
+  htmlPath: text('html_path'),
+  resourcesPath: text('resources_path'),
 });
 
 export const emailSettings = sqliteTable('email_settings', {

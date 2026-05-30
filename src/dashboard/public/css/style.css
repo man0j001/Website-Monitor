@@ -227,3 +227,102 @@ a:hover { text-decoration: underline; }
 .toast-success { background: #16a34a; }
 .toast-error { background: #dc2626; }
 @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* Viewport Result Tabs */
+.vr-tabs { display: flex; gap: 0; margin-bottom: 16px; border-bottom: 2px solid #e2e8f0; }
+.vr-tab {
+  padding: 8px 16px; border: none; background: none; cursor: pointer;
+  font-size: 13px; font-weight: 500; color: #64748b;
+  border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.15s;
+}
+.vr-tab:hover { color: #334155; }
+.vr-tab.active { color: #2563eb; border-bottom-color: #2563eb; }
+
+/* Change Summary */
+.change-summary-header {
+  font-size: 14px; color: #334155; margin-bottom: 12px;
+  padding: 8px 12px; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0;
+}
+.change-categories {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px;
+}
+.change-category-card {
+  background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;
+}
+.change-category-card.empty { opacity: 0.5; }
+.change-category-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.change-category-icon {
+  width: 28px; height: 28px; border-radius: 6px; background: #f1f5f9;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: #64748b; font-family: monospace;
+}
+.change-category-name { font-weight: 600; font-size: 13px; color: #334155; }
+.change-category-count {
+  margin-left: auto; background: #e2e8f0; color: #334155;
+  padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600;
+}
+.change-list { list-style: none; padding: 0; margin: 0; }
+.change-item {
+  font-size: 12px; padding: 4px 0; border-top: 1px solid #f1f5f9;
+  word-break: break-word; line-height: 1.4;
+}
+.change-item:first-child { border-top: none; }
+.change-type-badge {
+  display: inline-block; padding: 1px 6px; border-radius: 3px;
+  font-size: 10px; font-weight: 600; text-transform: uppercase; margin-right: 4px;
+}
+.change-added .change-type-badge { background: #dcfce7; color: #166534; }
+.change-removed .change-type-badge { background: #fee2e2; color: #991b1b; }
+.change-modified .change-type-badge { background: #fef3c7; color: #92400e; }
+.no-changes { color: #94a3b8; font-size: 12px; margin: 0; }
+
+/* Previous / Current value display */
+.change-values {
+  margin-top: 4px; font-size: 11px; border-radius: 4px;
+  background: #f8fafc; padding: 6px 8px; line-height: 1.5;
+  overflow: hidden; max-height: 120px;
+}
+.change-values .change-label {
+  font-weight: 600; font-size: 10px; text-transform: uppercase; margin-right: 4px;
+}
+.change-old {
+  color: #991b1b; background: #fef2f2; padding: 2px 6px; border-radius: 3px;
+  margin-bottom: 3px; word-break: break-all;
+}
+.change-new {
+  color: #166534; background: #f0fdf4; padding: 2px 6px; border-radius: 3px;
+  word-break: break-all;
+}
+
+/* HTML Diff Viewer */
+.html-diff-container {
+  max-height: 600px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px;
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace; font-size: 12px;
+}
+.diff-line { display: flex; min-height: 20px; line-height: 20px; }
+.diff-line-number {
+  width: 50px; min-width: 50px; text-align: right; padding: 0 8px;
+  color: #94a3b8; background: #f8fafc; border-right: 1px solid #e2e8f0;
+  user-select: none; flex-shrink: 0;
+}
+.diff-line-content { padding: 0 8px; white-space: pre-wrap; flex: 1; overflow: hidden; }
+.diff-line.added { background: #dcfce7; }
+.diff-line.added .diff-line-number { background: #bbf7d0; color: #166534; }
+.diff-line.removed { background: #fee2e2; }
+.diff-line.removed .diff-line-number { background: #fecaca; color: #991b1b; }
+.diff-line.unchanged { background: white; }
+.diff-collapsed {
+  text-align: center; padding: 6px; background: #f1f5f9; color: #64748b;
+  font-size: 11px; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0;
+  cursor: pointer;
+}
+.diff-collapsed:hover { background: #e2e8f0; }
+
+/* No Difference Message */
+.no-diff-message {
+  text-align: center; padding: 40px 20px; color: #166534;
+  background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; margin-bottom: 16px;
+}
+.no-diff-icon { font-size: 48px; margin-bottom: 8px; color: #16a34a; }
+.no-diff-message h3 { font-size: 18px; margin-bottom: 4px; color: #166534; }
+.no-diff-message p { font-size: 14px; color: #15803d; margin: 0; }

@@ -37,7 +37,7 @@
 <% if (viewportResults.length === 0) { %>
   <p>No viewport results available.</p>
 <% } else { %>
-  <% viewportResults.forEach(function(vr) { %>
+  <% viewportResults.forEach(function(vr, vrIndex) { %>
     <div class="viewport-result <%= vr.hasIssue ? 'has-issue' : '' %>">
       <div class="viewport-header">
         <h3><%= vr.viewportLabel %> (<%= vr.viewportWidth %>x<%= vr.viewportHeight %>)</h3>
@@ -50,50 +50,155 @@
         <% } else { %>
           <span class="status-badge status-ok">OK</span>
         <% } %>
-        <% if (vr.diffPercentage !== null && vr.diffPercentage !== undefined) { %>
-          <span class="diff-badge"><%= vr.diffPercentage.toFixed(2) %>% diff</span>
+        <% if (vr.issueType === 'no_change') { %>
+          <span class="status-badge status-ok">No Difference</span>
+        <% } else { %>
+          <% if (vr.diffPercentage !== null && vr.diffPercentage !== undefined) { %>
+            <span class="diff-badge"><%= vr.diffPercentage.toFixed(2) %>% diff</span>
+          <% } %>
+          <% if (vr.htmlHasChanges) { %>
+            <span class="status-badge status-warning">Source Changed</span>
+          <% } %>
         <% } %>
       </div>
 
-      <% if (vr.error) { %>
-        <div class="alert alert-error"><%= vr.error %></div>
-      <% } %>
+      <!-- Tab bar -->
+      <div class="vr-tabs">
+        <button class="vr-tab active" onclick="switchTab(this, 'visual-<%= vrIndex %>')">Visual Diff</button>
+        <button class="vr-tab" onclick="switchTab(this, 'source-<%= vrIndex %>')">Source Changes</button>
+      </div>
 
-      <% if (vr.diffPercentage !== null && vr.diffPercentage !== undefined && vr.diffPercentage > 0) { %>
-        <% const isSignificant = vr.diffPercentage > 0.05; %>
-        <div class="diff-summary" style="background: <%= isSignificant ? '#fff3f3' : '#f0f9f0' %>; border: 1px solid <%= isSignificant ? '#ffcdd2' : '#c8e6c9' %>; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; display: flex; gap: 24px; align-items: center;">
-          <div style="font-size: 28px; font-weight: 700; color: <%= isSignificant ? '#d32f2f' : '#388e3c' %>;"><%= vr.diffPercentage.toFixed(2) %>%</div>
-          <div>
-            <div style="font-weight: 600; color: <%= isSignificant ? '#c62828' : '#2e7d32' %>;"><%= isSignificant ? 'Pixels Changed' : 'Minor Change (Expected)' %></div>
-            <div style="color: #666; font-size: 13px;"><%= (vr.diffPixelCount || 0).toLocaleString() %> of <%= (vr.totalPixels || 0).toLocaleString() %> pixels differ</div>
+      <!-- Visual Diff Tab -->
+      <div class="vr-tab-content" id="visual-<%= vrIndex %>">
+        <% if (vr.error) { %>
+          <div class="alert alert-error"><%= vr.error %></div>
+        <% } %>
+
+        <% if (vr.issueType === 'no_change') { %>
+          <div class="no-diff-message">
+            <div class="no-diff-icon">&#10003;</div>
+            <h3>No Difference Found</h3>
+            <p>The page looks identical to the baseline. No screenshot or source code changes were detected.</p>
           </div>
-          <% if (vr.issueType && isSignificant) { %>
-            <div style="margin-left: auto; background: #d32f2f; color: white; padding: 4px 12px; border-radius: 4px; font-size: 13px; font-weight: 600; text-transform: uppercase;"><%= vr.issueType.replace(/_/g, ' ') %></div>
+        <% } %>
+
+        <% if (vr.diffPercentage !== null && vr.diffPercentage !== undefined && vr.diffPercentage > 0) { %>
+          <% const isSignificant = vr.diffPercentage > 0.05; %>
+          <div class="diff-summary" style="background: <%= isSignificant ? '#fff3f3' : '#f0f9f0' %>; border: 1px solid <%= isSignificant ? '#ffcdd2' : '#c8e6c9' %>; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; display: flex; gap: 24px; align-items: center;">
+            <div style="font-size: 28px; font-weight: 700; color: <%= isSignificant ? '#d32f2f' : '#388e3c' %>;"><%= vr.diffPercentage.toFixed(2) %>%</div>
+            <div>
+              <div style="font-weight: 600; color: <%= isSignificant ? '#c62828' : '#2e7d32' %>;"><%= isSignificant ? 'Pixels Changed' : 'Minor Change (Expected)' %></div>
+              <div style="color: #666; font-size: 13px;"><%= (vr.diffPixelCount || 0).toLocaleString() %> of <%= (vr.totalPixels || 0).toLocaleString() %> pixels differ</div>
+            </div>
+            <% if (vr.issueType && isSignificant) { %>
+              <div style="margin-left: auto; background: #d32f2f; color: white; padding: 4px 12px; border-radius: 4px; font-size: 13px; font-weight: 600; text-transform: uppercase;"><%= vr.issueType.replace(/_/g, ' ') %></div>
+            <% } %>
+          </div>
+        <% } %>
+
+        <div class="image-comparison">
+          <% if (vr.diffPath) { %>
+            <div class="comparison-panel" style="flex: 2;">
+              <h4 style="color: #d32f2f;">Diff (changes highlighted in red boxes)</h4>
+              <img src="/screenshots/<%= vr.diffPath %>" alt="Diff - red boxes show changed areas" loading="lazy">
+            </div>
           <% } %>
         </div>
-      <% } %>
 
-      <div class="image-comparison">
-        <% if (vr.diffPath) { %>
-          <div class="comparison-panel" style="flex: 2;">
-            <h4 style="color: #d32f2f;">Diff (changes highlighted in red boxes)</h4>
-            <img src="/screenshots/<%= vr.diffPath %>" alt="Diff - red boxes show changed areas" loading="lazy">
-          </div>
-        <% } %>
+        <div class="image-comparison" style="margin-top: 12px;">
+          <% if (vr.baselinePath) { %>
+            <div class="comparison-panel">
+              <h4>Baseline (expected)</h4>
+              <img src="/screenshots/<%= vr.baselinePath %>" alt="Baseline" loading="lazy">
+            </div>
+          <% } %>
+
+          <% if (vr.screenshotPath) { %>
+            <div class="comparison-panel">
+              <h4>Current (actual)</h4>
+              <img src="/screenshots/<%= vr.screenshotPath %>" alt="Current" loading="lazy">
+            </div>
+          <% } %>
+        </div>
       </div>
 
-      <div class="image-comparison" style="margin-top: 12px;">
-        <% if (vr.baselinePath) { %>
-          <div class="comparison-panel">
-            <h4>Baseline (expected)</h4>
-            <img src="/screenshots/<%= vr.baselinePath %>" alt="Baseline" loading="lazy">
+      <!-- Source Changes Tab -->
+      <div class="vr-tab-content" id="source-<%= vrIndex %>" style="display: none;">
+        <% if (vr.htmlChangeSummary) { %>
+          <% const summary = typeof vr.htmlChangeSummary === 'string' ? JSON.parse(vr.htmlChangeSummary) : vr.htmlChangeSummary; %>
+          <div class="change-summary-header">
+            <strong><%= summary.totalChanges %></strong> source change<%= summary.totalChanges !== 1 ? 's' : '' %> detected
           </div>
-        <% } %>
 
-        <% if (vr.screenshotPath) { %>
-          <div class="comparison-panel">
-            <h4>Current (actual)</h4>
-            <img src="/screenshots/<%= vr.screenshotPath %>" alt="Current" loading="lazy">
+          <div class="change-categories">
+            <% const catNames = {
+              '01_sitemap_status': 'Sitemap Status', '02_sitemap_urls': 'Sitemap URLs',
+              '03_robots_txt': 'Robots.txt', '04_meta_data': 'Meta Data',
+              '05_h1_tags': 'H1 Tags', '06_schema': 'Schema / JSON-LD',
+              '07_internal_links': 'Internal Links', '08_images': 'Images',
+              '09_content_h2_to_p': 'Content (H2-P)', '10_header_footer': 'Header & Footer',
+              content: 'Content', style: 'Styles', media: 'Media', scripts: 'Scripts', structure: 'Structure',
+            }; %>
+            <% const catIcons = {
+              '01_sitemap_status': 'MAP', '02_sitemap_urls': 'URL',
+              '03_robots_txt': 'BOT', '04_meta_data': 'META',
+              '05_h1_tags': 'H1', '06_schema': 'LD',
+              '07_internal_links': 'LNK', '08_images': 'IMG',
+              '09_content_h2_to_p': 'H2P', '10_header_footer': 'H/F',
+              content: 'T', style: '{;}', media: 'img', scripts: 'JS', structure: '<>',
+            }; %>
+            <% Object.keys(summary.categories).forEach(function(catKey) { %>
+              <% const changes = summary.categories[catKey]; %>
+              <div class="change-category-card <%= changes.length === 0 ? 'empty' : '' %>">
+                <div class="change-category-header">
+                  <span class="change-category-icon"><%= catIcons[catKey] || '?' %></span>
+                  <span class="change-category-name"><%= catNames[catKey] || catKey %></span>
+                  <span class="change-category-count"><%= changes.length %></span>
+                </div>
+                <% if (changes.length > 0) { %>
+                  <ul class="change-list">
+                    <% changes.slice(0, 5).forEach(function(change) { %>
+                      <li class="change-item change-<%= change.type %>">
+                        <span class="change-type-badge"><%= change.type %></span>
+                        <%= change.description %>
+                        <% if (change.oldValue || change.newValue) { %>
+                          <div class="change-values">
+                            <% if (change.oldValue) { %>
+                              <div class="change-old"><span class="change-label">Previous:</span> <%= change.oldValue %></div>
+                            <% } %>
+                            <% if (change.newValue) { %>
+                              <div class="change-new"><span class="change-label">Current:</span> <%= change.newValue %></div>
+                            <% } %>
+                          </div>
+                        <% } %>
+                      </li>
+                    <% }); %>
+                    <% if (changes.length > 5) { %>
+                      <li class="change-item" style="color: #888;">... and <%= changes.length - 5 %> more</li>
+                    <% } %>
+                  </ul>
+                <% } else { %>
+                  <p class="no-changes">No changes</p>
+                <% } %>
+              </div>
+            <% }); %>
+          </div>
+
+          <% if (vr.htmlPath && vr.baselineHtmlPath) { %>
+            <div style="margin-top: 16px;">
+              <button class="btn btn-sm btn-secondary" onclick="loadHtmlDiff('<%= run.id %>', '<%= vr.viewportLabel %>', 'diff-container-<%= vrIndex %>')">
+                View Full Source Diff
+              </button>
+              <div id="diff-container-<%= vrIndex %>" class="html-diff-container" style="display: none; margin-top: 12px;"></div>
+            </div>
+          <% } %>
+        <% } else if (vr.htmlPath) { %>
+          <div class="alert alert-info">
+            No baseline HTML available for comparison. Source changes will be tracked from the next run.
+          </div>
+        <% } else { %>
+          <div class="alert alert-info">
+            Source code capture not available for this run.
           </div>
         <% } %>
       </div>

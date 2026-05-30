@@ -6,29 +6,20 @@ import { captureScreenshot, CaptureError } from '../capture/screenshot.js';
 import { compareScreenshots } from '../comparison/comparator.js';
 import { createAnnotatedDiff } from '../comparison/diff-image.js';
 import {
-  saveScreenshot, readScreenshot, screenshotExists,
+  saveScreenshot, readScreenshotAsPng, screenshotExists, deleteScreenshotDir,
   getBaselinePath, getCurrentPath, getDiffPath,
+  saveHtml, readHtml, htmlExists, saveResources, readResources,
+  getBaselineHtmlPath, getCurrentHtmlPath, getBaselineResourcesPath, getCurrentResourcesPath,
+  getBaselineTextPath, getCurrentTextPath,
 } from '../storage/screenshot-store.js';
+import { compareHtml } from '../comparison/html-comparator.js';
 import { sendAlert } from '../alerts/email.js';
 import { and } from 'drizzle-orm';
-import { CronExpressionParser } from 'cron-parser';
 
-// Simple in-memory scheduler (no Redis required)
-// For production, use BullMQ + Redis via the queue/worker.ts module
+// In-memory job runner (no Redis required) - manual triggers only
 
 const timers = new Map<string, NodeJS.Timeout>();
 const runningJobs = new Set<string>();
-
-function parseCronToMs(cronExpression: string): number {
-  try {
-    const interval = CronExpressionParser.parse(cronExpression);
-    const next = interval.next().getTime();
-    const afterNext = interval.next().getTime();
-    return afterNext - next;
-  } catch {
-    return 6 * 60 * 60 * 1000; // Default: 6 hours
-  }
-}
 
 export async function processMonitoringJob(siteId: string, triggeredBy: 'schedule' | 'manual'): Promise<void> {
   if (runningJobs.has(siteId)) {
@@ -85,8 +76,16 @@ export async function processMonitoringJob(siteId: string, triggeredBy: 'schedul
         const currentPath = getCurrentPath(siteId, runId, viewport.label);
         await saveScreenshot(currentPath, result.screenshot);
 
+        // Save current HTML, text content, and resources
+        const currentHtmlPath = getCurrentHtmlPath(siteId, runId, viewport.label);
+        saveHtml(currentHtmlPath, result.html);
+        const currentTextPath = getCurrentTextPath(siteId, runId, viewport.label);
+        saveHtml(currentTextPath, result.textContent);
+        const currentResourcesPath = getCurrentResourcesPath(siteId, runId, viewport.label);
+        saveResources(currentResourcesPath, result.resources);
+
         await db.update(viewportResults)
-          .set({ screenshotPath: currentPath, status: 'captured' })
+          .set({ screenshotPath: currentPath, htmlPath: currentHtmlPath, resourcesPath: currentResourcesPath, status: 'captured' })
           .where(eq(viewportResults.id, vrId));
 
         const baseline = await db.query.baselines.findFirst({
@@ -100,6 +99,14 @@ export async function processMonitoringJob(siteId: string, triggeredBy: 'schedul
           const baselinePath = getBaselinePath(siteId, viewport.label);
           await saveScreenshot(baselinePath, result.screenshot);
 
+          // Save HTML, text, and resources as baseline
+          const baselineHtmlPath = getBaselineHtmlPath(siteId, viewport.label);
+          saveHtml(baselineHtmlPath, result.html);
+          const baselineTextPath = getBaselineTextPath(siteId, viewport.label);
+          saveHtml(baselineTextPath, result.textContent);
+          const baselineResourcesPath = getBaselineResourcesPath(siteId, viewport.label);
+          saveResources(baselineResourcesPath, result.resources);
+
           // Delete existing baseline if any, then insert
           await db.delete(baselines).where(
             and(eq(baselines.siteId, siteId), eq(baselines.viewportLabel, viewport.label)),
@@ -109,6 +116,8 @@ export async function processMonitoringJob(siteId: string, triggeredBy: 'schedul
             siteId,
             viewportLabel: viewport.label,
             screenshotPath: baselinePath,
+            htmlPath: baselineHtmlPath,
+            resourcesPath: baselineResourcesPath,
             setAt: now,
             setBy: 'auto',
             runId,
@@ -117,6 +126,8 @@ export async function processMonitoringJob(siteId: string, triggeredBy: 'schedul
           await db.update(viewportResults)
             .set({
               baselinePath: baselinePath,
+              baselineHtmlPath: baselineHtmlPath,
+              baselineResourcesPath: baselineResourcesPath,
               status: 'compared',
               diffPercentage: 0,
               diffPixelCount: 0,
@@ -127,7 +138,7 @@ export async function processMonitoringJob(siteId: string, triggeredBy: 'schedul
 
           console.log(`[Scheduler] Baseline established for ${site.name} / ${viewport.label}`);
         } else {
-          const baselineBuffer = readScreenshot(baseline.screenshotPath);
+          const baselineBuffer = await readScreenshotAsPng(baseline.screenshotPath);
           const comparison = compareScreenshots(result.screenshot, baselineBuffer, {
             pixelThreshold: site.pixelThreshold,
             diffThreshold: site.diffThreshold,
@@ -143,15 +154,50 @@ export async function processMonitoringJob(siteId: string, triggeredBy: 'schedul
             await saveScreenshot(diffPath, annotatedDiff);
           }
 
+          // HTML comparison
+          let htmlHasChanges = false;
+          let htmlChangeSummary = null;
+          if (baseline.htmlPath && htmlExists(baseline.htmlPath)) {
+            const baselineHtmlContent = readHtml(baseline.htmlPath);
+            const baselineResourcesData = baseline.resourcesPath && htmlExists(baseline.resourcesPath)
+              ? readResources(baseline.resourcesPath) : result.resources;
+            const baselineTextPath = getBaselineTextPath(siteId, viewport.label);
+            const baselineTextContent = htmlExists(baselineTextPath) ? readHtml(baselineTextPath) : '';
+            const htmlComparison = compareHtml(
+              result.html, baselineHtmlContent,
+              result.resources, baselineResourcesData,
+              result.textContent, baselineTextContent,
+            );
+            htmlHasChanges = htmlComparison.hasChanges;
+            htmlChangeSummary = htmlComparison.changeSummary;
+          }
+
+          const hasAnyChange = comparison.diffPixelCount > 0 || htmlHasChanges;
+
+          // If no changes at all, delete stored current files to save space
+          if (!hasAnyChange) {
+            try { deleteScreenshotDir(currentPath); } catch { /* ignore */ }
+            try { deleteScreenshotDir(currentHtmlPath); } catch { /* ignore */ }
+            try { deleteScreenshotDir(currentTextPath); } catch { /* ignore */ }
+            try { deleteScreenshotDir(currentResourcesPath); } catch { /* ignore */ }
+          }
+
           await db.update(viewportResults)
             .set({
+              screenshotPath: hasAnyChange ? currentPath : null,
+              htmlPath: hasAnyChange ? currentHtmlPath : null,
+              resourcesPath: hasAnyChange ? currentResourcesPath : null,
               baselinePath: baseline.screenshotPath,
+              baselineHtmlPath: baseline.htmlPath || null,
+              baselineResourcesPath: baseline.resourcesPath || null,
               diffPath: diffPath || null,
               diffPercentage: comparison.diffPercentage,
               diffPixelCount: comparison.diffPixelCount,
               totalPixels: comparison.totalPixels,
               hasIssue: comparison.hasIssue,
-              issueType: comparison.issueType,
+              issueType: hasAnyChange ? comparison.issueType : 'no_change',
+              htmlHasChanges,
+              htmlChangeSummary,
               status: 'compared',
             })
             .where(eq(viewportResults.id, vrId));
@@ -202,49 +248,24 @@ export async function processMonitoringJob(siteId: string, triggeredBy: 'schedul
   }
 }
 
+/**
+ * Scheduling has been removed - runs are manual-only.
+ * These no-op functions are kept to satisfy the SchedulerInterface.
+ * Also clears any existing timers from previous scheduled runs.
+ */
 export async function syncSchedules(): Promise<void> {
-  // Clear existing timers
   for (const [id, timer] of timers) {
     clearInterval(timer);
     timers.delete(id);
   }
-
-  const activeSites = await db.select().from(sites).where(eq(sites.isActive, true));
-
-  for (const site of activeSites) {
-    const intervalMs = parseCronToMs(site.cronExpression);
-    console.log(`[Scheduler] Scheduling ${site.name}: every ${Math.round(intervalMs / 60000)} minutes`);
-
-    const timer = setInterval(() => {
-      processMonitoringJob(site.id, 'schedule').catch(console.error);
-    }, intervalMs);
-
-    timers.set(site.id, timer);
-  }
 }
 
-export async function addSiteSchedule(siteId: string): Promise<void> {
-  const site = await db.query.sites.findFirst({ where: eq(sites.id, siteId) });
-  if (!site || !site.isActive) return;
-
-  // Remove existing timer
-  if (timers.has(siteId)) {
-    clearInterval(timers.get(siteId)!);
-  }
-
-  const intervalMs = parseCronToMs(site.cronExpression);
-  const timer = setInterval(() => {
-    processMonitoringJob(siteId, 'schedule').catch(console.error);
-  }, intervalMs);
-
-  timers.set(siteId, timer);
+export async function addSiteSchedule(_siteId: string): Promise<void> {
+  // No-op: scheduling removed
 }
 
-export async function removeSiteSchedule(siteId: string): Promise<void> {
-  if (timers.has(siteId)) {
-    clearInterval(timers.get(siteId)!);
-    timers.delete(siteId);
-  }
+export async function removeSiteSchedule(_siteId: string): Promise<void> {
+  // No-op: scheduling removed
 }
 
 export async function triggerManualRun(siteId: string): Promise<void> {

@@ -61,8 +61,6 @@ export function createSitesRouter(): Router {
         updatedAt: now,
       });
 
-      await getScheduler().addSiteSchedule(id);
-
       const site = await db.query.sites.findFirst({ where: eq(sites.id, id) });
       res.status(201).json(site);
     } catch (err) { next(err); }
@@ -78,10 +76,6 @@ export function createSitesRouter(): Router {
         .set({ ...req.body, updatedAt: new Date().toISOString() })
         .where(eq(sites.id, paramStr(req.params.id)));
 
-      // Re-sync schedule if cron or active status changed
-      await getScheduler().removeSiteSchedule(paramStr(req.params.id));
-      await getScheduler().addSiteSchedule(paramStr(req.params.id));
-
       const updated = await db.query.sites.findFirst({ where: eq(sites.id, paramStr(req.params.id)) });
       res.json(updated);
     } catch (err) { next(err); }
@@ -93,7 +87,6 @@ export function createSitesRouter(): Router {
       const site = await db.query.sites.findFirst({ where: eq(sites.id, paramStr(req.params.id)) });
       if (!site) throw new ApiError(404, 'Site not found');
 
-      await getScheduler().removeSiteSchedule(paramStr(req.params.id));
       await db.delete(sites).where(eq(sites.id, paramStr(req.params.id)));
 
       // Clean up screenshots
@@ -115,12 +108,6 @@ export function createSitesRouter(): Router {
       await db.update(sites)
         .set({ isActive: newActive, updatedAt: new Date().toISOString() })
         .where(eq(sites.id, paramStr(req.params.id)));
-
-      if (newActive) {
-        await getScheduler().addSiteSchedule(paramStr(req.params.id));
-      } else {
-        await getScheduler().removeSiteSchedule(paramStr(req.params.id));
-      }
 
       res.json({ isActive: newActive });
     } catch (err) { next(err); }
